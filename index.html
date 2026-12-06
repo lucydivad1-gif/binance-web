@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Binance Manager">
+<meta name="theme-color" content="#0b0e11">
+<title>Binance Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0e11;--card:#161a1e;--line:#2b3139;--ink:#eaecef;--mute:#848e9c;--up:#0ecb81;--down:#f6465d;--acc:#f0b90b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif}
+body{padding-top:env(safe-area-inset-top);padding-bottom:calc(70px + env(safe-area-inset-bottom));overflow-x:clip}
+.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}
+header{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;flex:1}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--down)}.dot.on{background:var(--up)}
+.view{display:none;padding:12px 14px;max-width:760px;margin:0 auto}.view.on{display:block}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;background:#12161a;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;background:none;border:0;border-radius:0;color:var(--mute);font-size:12px;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button.on{color:var(--acc)}
+nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.row.tap{cursor:pointer}
+.grow{flex:1}.end{text-align:end}
+button{font:inherit;border-radius:8px;border:1px solid var(--line);background:#1e2329;color:var(--ink);padding:8px 12px;min-height:40px;cursor:pointer}
+button.pri{background:var(--acc);color:#111;border:0;font-weight:700}
+button.buy{background:var(--up);color:#fff;border:0;font-weight:700}
+button.sell{background:var(--down);color:#fff;border:0;font-weight:700}
+button.sm{min-height:32px;padding:3px 10px;font-size:13px}
+button.on{border-color:var(--acc);color:var(--acc)}
+button.wide{width:100%}
+button:disabled{opacity:.4}
+input,select{font:inherit;font-size:16px;width:100%;background:#0f1316;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0}.chips button{flex:none}
+.seg{display:flex;background:#0f1316;border-radius:9px;padding:3px;gap:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:none;min-height:34px;color:var(--mute);padding:4px}
+.seg button.on{background:#2b3139;color:var(--ink)}
+.big{font-size:32px;font-weight:700;line-height:1.15}
+.hint{font-size:13px;color:var(--mute);margin:6px 0}
+.err{color:var(--down);font-size:13px}.ok{color:var(--up);font-size:14px}
+.empty{text-align:center;color:var(--mute);padding:30px 0}
+.tag{font-size:11px;padding:1px 7px;border-radius:20px;font-weight:600}
+.tag.b{background:#0ecb8133;color:var(--up)}.tag.s{background:#f6465d33;color:var(--down)}
+.back{background:none;border:0;color:var(--acc);padding:0;min-height:auto;margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Binance Manager</h1>
+  <span id="netTag" class="tag s" hidden>Testnet</span>
+  <span class="dot" id="conn" title="الاتصال"></span>
+</header>
+
+<!-- Portfolio -->
+<section id="v-port" class="view on">
+  <div id="portMsg"></div>
+  <div class="card">
+    <div class="hint">القيمة الإجمالية</div>
+    <div class="big n" id="tot">$0.00</div>
+    <div class="hint">آخر 24 ساعة <span id="totc" class="n"></span></div>
+  </div>
+  <div class="card" id="hold"><div class="empty">مفيش أرصدة لسه</div></div>
+</section>
+
+<!-- Markets -->
+<style>#mktList .row{padding:10px 2px}</style>
+<section id="v-mkt" class="view">
+  <input id="mktSearch" placeholder="ابحث عن عملة" autocomplete="off">
+  <div class="seg" id="mktSort" style="margin-top:10px">
+    <button data-v="vol" class="on">الحجم</button><button data-v="up">الأعلى</button><button data-v="down">الأقل</button><button data-v="fav">المفضلة</button>
+  </div>
+  <select id="mktQuote"><option>USDT</option><option>FDUSD</option><option>USDC</option><option>BTC</option><option>BNB</option></select>
+  <div class="card" id="mktList" style="margin-top:10px"></div>
+</section>
+
+<!-- Trade -->
+<style>
+#chart{height:46vh;min-height:300px;border-radius:10px;overflow:hidden;background:#0b0e11;position:relative;direction:ltr}
+#legend{position:absolute;top:6px;left:8px;z-index:3;font-size:11px;color:var(--mute);pointer-events:none}
+.book{direction:ltr;font-size:12px}
+.book .r{display:flex;justify-content:space-between;padding:2px 6px;position:relative}
+.book .bar{position:absolute;top:0;bottom:0;right:0;opacity:.15}
+</style>
+<section id="v-trade" class="view">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+    <button id="pickSym" class="sm">⇅ <span id="symName">BTC/USDT</span></button>
+    <button id="favBtn" class="sm">☆</button>
+    <span class="grow"></span>
+    <button id="alertHere" class="sm">🔔 تنبيه</button>
+  </div>
+  <div style="display:flex;align-items:baseline;gap:10px;direction:ltr;justify-content:flex-end">
+    <span class="hint n" id="symHL"></span><span class="grow"></span>
+    <span id="symChg" class="n"></span><span class="big n" id="symPrice">—</span>
+  </div>
+  <div class="chips" id="intervals" dir="ltr"></div>
+  <div class="chips" id="indis" dir="ltr"></div>
+  <div id="chart"><div id="legend"></div></div>
+  <div class="seg" id="subTabs" style="margin-top:12px">
+    <button data-v="form" class="on">تداول</button><button data-v="book">الدفتر</button><button data-v="hist">السجل</button><button data-v="cmp">مقارنة</button>
+  </div>
+
+  <div id="p-form" class="card">
+    <div class="seg" id="side"><button data-v="BUY" class="on">شراء</button><button data-v="SELL">بيع</button></div>
+    <label for="kind">نوع الأمر</label>
+    <select id="kind"></select>
+    <p class="hint" id="kdesc"></p>
+    <div id="f-stop"><label for="stop">سعر التفعيل</label><input id="stop" inputmode="decimal"><div class="hint" id="stopHint"></div></div>
+    <div id="f-trail"><label for="trail">مسافة التريلينج %</label><input id="trail" inputmode="decimal" value="1">
+      <div class="chips" id="trailChips" dir="ltr"></div><div class="hint" id="trailHint"></div></div>
+    <div id="f-price"><label for="price" id="priceLbl">السعر</label><input id="price" inputmode="decimal"></div>
+    <div id="f-mkt" class="hint"></div>
+    <label for="qty" id="qtyLbl">الكمية</label><input id="qty" inputmode="decimal">
+    <div class="chips" id="pctChips" dir="ltr"></div>
+    <div class="row"><span class="grow mute" id="totLbl">الإجمالي</span><span class="n" id="ftot">0</span></div>
+    <div class="row"><span class="grow mute">المتاح</span><span class="n" id="favail">0</span></div>
+    <p class="hint" id="fnote"></p>
+    <button class="buy wide" id="submit">شراء</button>
+    <p class="err" id="fval"></p><p id="fres"></p>
+  </div>
+  <div id="p-book" class="card" hidden><div class="book" id="book"></div></div>
+  <div id="p-hist" class="card" hidden>
+    <div class="seg" id="histMode"><button data-v="o" class="on">الأوامر</button><button data-v="t">الصفقات المنفذة</button></div>
+    <div id="hist"></div>
+  </div>
+  <div id="p-cmp" class="card" hidden><div id="cmp"></div><p class="hint">النسبة = الفرق عن سعر بينانس. بعض المنصات ممكن تمنع الطلب من المتصفح فتظهر "غير متاح".</p></div>
+</section>
+
+<!-- Orders -->
+<section id="v-orders" class="view">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <h2 style="margin:0;font-size:18px">الأوامر المفتوحة</h2>
+    <button id="cancelAll" class="sm sell" hidden>إلغاء الكل</button>
+  </div>
+  <div class="card" id="ordList"></div>
+</section>
+
+<!-- More -->
+<section id="v-more" class="view">
+  <div class="card">
+    <div class="row tap" data-go="alerts"><span class="grow">🔔 تنبيهات الأسعار</span><span class="mute">‹</span></div>
+    <div class="row tap" data-go="wallets"><span class="grow">👛 محافظ البلوكتشين</span><span class="mute">‹</span></div>
+    <div class="row tap" data-go="dex"><span class="grow">🔎 فلترة عملات DEX</span><span class="mute">‹</span></div>
+    <div class="row tap" data-go="settings"><span class="grow">⚙️ الإعدادات ومفاتيح API</span><span class="mute">‹</span></div>
+  </div>
+  <p class="hint">لإضافته للشاشة الرئيسية: من Safari اضغط زر المشاركة ← "إضافة إلى الشاشة الرئيسية".</p>
+</section>
+
+<section id="v-alerts" class="view">
+  <button class="back" data-go="more">› رجوع</button>
+  <div class="card">
+    <label for="alSym">الزوج</label><input id="alSym" placeholder="BTCUSDT" autocapitalize="characters" autocomplete="off">
+    <div class="hint" id="alCur"></div>
+    <label for="alTarget">السعر المستهدف</label><input id="alTarget" inputmode="decimal">
+    <div class="chips" id="alChips" dir="ltr"></div>
+    <button class="pri wide" id="alAdd" style="margin-top:8px">إضافة تنبيه</button>
+  </div>
+  <div class="card" id="alList"></div>
+  <p class="hint">التنبيهات بتشتغل طول ما الصفحة مفتوحة. نسخة الويب مش بتقدر تراقب والصفحة مقفولة.</p>
+</section>
+
+<section id="v-wallets" class="view">
+  <button class="back" data-go="more">› رجوع</button>
+  <div class="card">
+    <label for="wLabel">اسم المحفظة</label><input id="wLabel">
+    <label for="wChain">الشبكة</label><select id="wChain"></select>
+    <label for="wAddr">العنوان</label><input id="wAddr" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="pri wide" id="wAdd" style="margin-top:10px">إضافة</button>
+    <p class="hint">للقراءة بس. متكتبش المفتاح الخاص لمحفظتك في أي مكان.</p>
+  </div>
+  <div class="card" id="wList"></div>
+</section>
+
+<section id="v-dex" class="view">
+  <button class="back" data-go="more">› رجوع</button>
+  <input id="dexQ" placeholder="اسم العملة أو العنوان ثم Enter" autocomplete="off">
+  <div class="seg" id="dexSort" style="margin-top:10px"><button data-v="vol" class="on">الحجم</button><button data-v="chg">الارتفاع</button><button data-v="liq">السيولة</button><button data-v="new">الأحدث</button></div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+    <select id="dexChain"><option value="all">كل الشبكات</option><option>solana</option><option>ethereum</option><option>bsc</option><option>base</option><option>arbitrum</option><option>tron</option></select>
+    <select id="dexAge"><option value="0">أي عمر</option><option value="1">آخر يوم</option><option value="7">آخر أسبوع</option><option value="30">آخر شهر</option></select>
+    <select id="dexLiq"><option value="0">سيولة: بدون</option><option value="10000" selected>سيولة ≥ $10K</option><option value="50000">≥ $50K</option><option value="100000">≥ $100K</option><option value="1000000">≥ $1M</option></select>
+    <select id="dexVol"><option value="0">حجم: بدون</option><option value="10000" selected>حجم ≥ $10K</option><option value="100000">≥ $100K</option><option value="1000000">≥ $1M</option><option value="10000000">≥ $10M</option></select>
+  </div>
+  <div class="card" id="dexList" style="margin-top:10px"></div>
+</section>
+
+<section id="v-settings" class="view">
+  <button class="back" data-go="more">› رجوع</button>
+  <div class="card">
+    <div class="row"><span class="grow">Testnet (فلوس تجريبية)</span><input type="checkbox" id="testnet" style="width:auto;transform:scale(1.4)"></div>
+    <p class="hint">جرّب الأول على testnet.binance.vision بمفاتيح منفصلة.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 4px;font-size:16px">مفاتيح Binance API</h3>
+    <div id="keyState" class="hint"></div>
+    <label for="kApi">API Key</label><input id="kApi" type="password" autocomplete="off" dir="ltr">
+    <label for="kSec">Secret Key</label><input id="kSec" type="password" autocomplete="off" dir="ltr">
+    <label for="kPin">رمز قفل (6 أرقام أو أكتر)</label><input id="kPin" type="password" inputmode="numeric" autocomplete="new-password" dir="ltr">
+    <p class="hint">المفاتيح بتتشفر برمز القفل ده وبتتحفظ في المتصفح بتاعك بس، وبتطلب الرمز كل مرة تفتح الصفحة.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="pri" id="kSave">حفظ</button><button id="kTest">اختبار الاتصال</button><button id="kLock">قفل</button><button class="sell" id="kDel">حذف المفاتيح</button>
+    </div>
+    <p id="kMsg"></p>
+    <p class="hint">للأمان: فعّل Reading و Spot Trading بس، ومتفعلش Withdrawals أبدًا.</p>
+  </div>
+  <div class="card">
+    <button id="notifBtn">تفعيل الإشعارات</button>
+    <p class="hint">على الآيفون الإشعارات بتشتغل لما تضيف الصفحة للشاشة الرئيسية بس. غير كده هتظهرلك رسالة جوه الصفحة وصوت تنبيه.</p>
+  </div>
+</section>
+
+<nav class="tabs" id="tabs">
+  <button data-go="port" class="on"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>المحفظة</button>
+  <button data-go="mkt"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/></svg>السوق</button>
+  <button data-go="trade"><svg viewBox="0 0 24 24"><path d="M6 4v16M18 4v16"/><rect x="3.5" y="8" width="5" height="7"/><rect x="15.5" y="6" width="5" height="9"/></svg>تداول</button>
+  <button data-go="orders"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>الأوامر</button>
+  <button data-go="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>المزيد</button>
+</nav>
+
+<style>
+.toast{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:50;background:#2b3139;border-radius:10px;padding:12px 14px;box-shadow:0 8px 30px #0008;transform:translateY(20px);opacity:0;transition:.25s;pointer-events:none}
+.toast.on{transform:none;opacity:1}
+.modal{position:fixed;inset:0;z-index:60;background:#000b;display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+</style>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+{
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fx = (v, d) => Number(v || 0).toFixed(d);
+const pf = v => { const a = Math.abs(v); return fx(v, a >= 1000 ? 2 : a >= 1 ? 4 : a >= 0.01 ? 6 : 8); };
+const usd = v => '$' + Number(v || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const cmp = v => { const a = Math.abs(v); return a >= 1e9 ? fx(v/1e9,2)+'B' : a >= 1e6 ? fx(v/1e6,2)+'M' : a >= 1e3 ? fx(v/1e3,1)+'K' : fx(v,2); };
+const pct = v => (v >= 0 ? '+' : '') + fx(v, 2) + '%';
+const cls = v => v >= 0 ? 'up' : 'down';
+const decOf = s => { s = +s; if (!(s > 0) || s >= 1) return 0; return Math.min(10, Math.round(-Math.log10(s))); };
+const floorTo = (v, s) => s > 0 ? Math.floor(v / s + 1e-9) * s : v;
+const num = s => { const m = {'٠':0,'١':1,'٢':2,'٣':3,'٤':4,'٥':5,'٦':6,'٧':7,'٨':8,'٩':9,'٫':'.',',':'.','،':'.'};
+  const t = String(s || '').trim().replace(/[٠-٩٫,،]/g, c => m[c]); const v = parseFloat(t); return isFinite(v) ? v : NaN; };
+const dt = ms => new Date(ms).toLocaleString('ar-EG', {dateStyle: 'medium', timeStyle: 'short'});
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const sideAr = s => s === 'BUY' ? 'شراء' : 'بيع';
+const statusAr = s => ({NEW:'مفتوح',PARTIALLY_FILLED:'منفذ جزئيًا',FILLED:'منفذ',CANCELED:'ملغي',EXPIRED:'منتهي',REJECTED:'مرفوض'}[s] || s);
+const typeAr = o => {
+  if (o.trailingDelta > 0) return (o.type === 'STOP_LOSS_LIMIT' ? 'تريلينج ستوب ليمت ' : 'تريلينج ستوب ') + fx(o.trailingDelta / 100, 2) + '%';
+  return ({LIMIT:'ليمت',MARKET:'ماركت',LIMIT_MAKER:'ليمت ميكر',STOP_LOSS:'ستوب ماركت',TAKE_PROFIT:'ستوب ماركت',STOP_LOSS_LIMIT:'ستوب ليمت',TAKE_PROFIT_LIMIT:'ستوب ليمت'}[o.type] || o.type);
+};
+
+// ---------- state ----------
+const S = {
+  testnet: store.get('testnet', false), apiKey: '', secret: '', offset: 0,
+  symbols: {}, tickers: {}, balances: [], openOrders: [],
+  sym: store.get('sym', 'BTCUSDT'), interval: store.get('interval', '1h'),
+  ind: store.get('ind', {ma: true, ema: false, bb: false, rsi: false, vol: true}),
+  favs: new Set(store.get('favs', ['BTCUSDT', 'ETHUSDT', 'BNBUSDT'])),
+  view: 'port'
+};
+const hasKeys = () => !!(S.apiKey && S.secret);
+const vaultKey = () => S.testnet ? 'vault_test' : 'vault';
+
+// ---------- UI basics ----------
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4500); }
+let audioCtx;
+function beep() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.25); } catch {} }
+function notify(title, body) {
+  toast(title + ' — ' + body); beep();
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, {body}); } catch {}
+}
+function modal(html) { $('sheet').innerHTML = html; $('modal').classList.add('on'); }
+function closeModal() { $('modal').classList.remove('on'); }
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+function ask(title, body, okText, danger) {
+  return new Promise(res => {
+    modal(`<h3 style="margin:0 0 6px">${esc(title)}</h3><p class="hint" style="font-size:14px">${esc(body)}</p>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="${danger ? 'sell' : 'pri'} grow" id="mOk">${esc(okText)}</button><button class="grow" id="mNo">رجوع</button></div>`);
+    $('mOk').onclick = () => { closeModal(); res(true); };
+    $('mNo').onclick = () => { closeModal(); res(false); };
+  });
+}
+
+function go(v) {
+  S.view = v;
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  const tab = ['alerts', 'wallets', 'dex', 'settings'].includes(v) ? 'more' : v;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.go === tab));
+  window.scrollTo(0, 0);
+  if (v === 'trade') openTrade();
+  else stopTradeStreams();
+  if (v === 'dex' && !dexPairs.length) loadTrending();
+  if (v === 'wallets') renderWallets();
+  if (v === 'alerts') renderAlerts();
+  if (v === 'settings') renderSettings();
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+  const s = e.target.closest('[data-sym]'); if (s) { S.sym = s.dataset.sym; store.set('sym', S.sym); go('trade'); }
+});
+function segInit(id, cb) {
+  $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); cb(b.dataset.v); });
+}
+const segVal = id => $(id).querySelector('button.on')?.dataset.v;
+
+// ---------- crypto: HMAC signing + key vault ----------
+const enc = s => new TextEncoder().encode(s);
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function hmac(secret, msg) {
+  const k = await crypto.subtle.importKey('raw', enc(secret), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', k, enc(msg));
+  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function pinKey(pin, salt) {
+  const base = await crypto.subtle.importKey('raw', enc(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function saveVault(apiKey, secret, pin) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await pinKey(pin, salt), enc(JSON.stringify({apiKey, secret})));
+  store.set(vaultKey(), {salt: b64(salt), iv: b64(iv), ct: b64(ct)});
+}
+async function openVault(pin) {
+  const v = store.get(vaultKey(), null); if (!v) return false;
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(v.iv)}, await pinKey(pin, unb64(v.salt)), unb64(v.ct));
+  const o = JSON.parse(new TextDecoder().decode(pt)); S.apiKey = o.apiKey; S.secret = o.secret; return true;
+}
+function unlockPrompt() {
+  if (!store.get(vaultKey(), null) || hasKeys()) return;
+  modal(`<h3 style="margin:0 0 6px">فتح المفاتيح</h3><p class="hint">اكتب رمز القفل عشان تشوف محفظتك وتتداول.</p>
+    <input id="uPin" type="password" inputmode="numeric" dir="ltr" autocomplete="current-password">
+    <p class="err" id="uErr"></p>
+    <div style="display:flex;gap:8px"><button class="pri grow" id="uOk">فتح</button><button class="grow" id="uNo">بعدين</button></div>`);
+  const tryOpen = async () => {
+    try { await openVault($('uPin').value); closeModal(); toast('اتفتحت ✅'); refreshAccount(); }
+    catch { $('uErr').textContent = 'الرمز غلط'; }
+  };
+  $('uOk').onclick = tryOpen;
+  $('uPin').addEventListener('keydown', e => { if (e.key === 'Enter') tryOpen(); });
+  $('uNo').onclick = closeModal;
+  setTimeout(() => $('uPin')?.focus(), 100);
+}
+
+// ---------- Binance WebSocket API (signed requests, no CORS issues) ----------
+const api = {
+  pending: new Map(), queue: [], n: 0, ws: null,
+  url() { return S.testnet ? 'wss://ws-api.testnet.binance.vision/ws-api/v3' : 'wss://ws-api.binance.com:443/ws-api/v3'; },
+  connect() {
+    const ws = this.ws = new WebSocket(this.url());
+    ws.onopen = () => { $('conn').classList.add('on'); this.queue.splice(0).forEach(m => ws.send(m)); };
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      const p = this.pending.get(m.id); if (!p) return; this.pending.delete(m.id);
+      if (m.status === 200) p.res(m.result);
+      else p.rej(new Error(m.error ? `Binance (${m.error.code}): ${m.error.msg}` : 'خطأ من بينانس'));
+    };
+    ws.onclose = () => {
+      $('conn').classList.remove('on');
+      for (const p of this.pending.values()) p.rej(new Error('الاتصال اتقطع'));
+      this.pending.clear();
+      if (this.ws === ws) setTimeout(() => { if (this.ws === ws) this.connect(); }, 2000);
+    };
+  },
+  reset() { const old = this.ws; this.ws = null; try { old && old.close(); } catch {} this.connect(); },
+  call(method, params = {}) {
+    return new Promise((res, rej) => {
+      const id = 'r' + (++this.n); this.pending.set(id, {res, rej});
+      const msg = JSON.stringify({id, method, params});
+      if (this.ws && this.ws.readyState === 1) this.ws.send(msg); else this.queue.push(msg);
+      setTimeout(() => { if (this.pending.has(id)) { this.pending.delete(id); rej(new Error('انتهت مهلة الطلب')); } }, 20000);
+    });
+  },
+  async signed(method, params = {}) {
+    if (!hasKeys()) throw new Error('لازم تضيف مفاتيح API وتفتحها من الإعدادات');
+    const p = {...params, apiKey: S.apiKey, recvWindow: 10000, timestamp: Date.now() + S.offset};
+    const payload = Object.keys(p).sort().map(k => `${k}=${p[k]}`).join('&');
+    p.signature = await hmac(S.secret, payload);
+    return this.call(method, p);
+  }
+};
+const restBase = () => S.testnet ? 'https://testnet.binance.vision' : 'https://api.binance.com';
+async function pub(method, params, restPath) {
+  try { return await api.call(method, params); }
+  catch (e) {
+    if (!restPath) throw e;
+    const r = await fetch(restBase() + restPath); if (!r.ok) throw e; return r.json();
+  }
+}
+async function syncTime() { try { const r = await api.call('time'); S.offset = r.serverTime - Date.now(); } catch {} }
+
+// ---------- streams ----------
+class Stream {
+  constructor(path, onMsg) { this.path = path; this.onMsg = onMsg; this.closed = false; this.open(); }
+  open() {
+    const base = S.testnet ? 'wss://stream.testnet.binance.vision/ws/' : 'wss://stream.binance.com:9443/ws/';
+    this.ws = new WebSocket(base + this.path);
+    this.ws.onmessage = e => { try { this.onMsg(JSON.parse(e.data)); } catch {} };
+    this.ws.onclose = () => { if (!this.closed) setTimeout(() => !this.closed && this.open(), 3000); };
+  }
+  close() { this.closed = true; try { this.ws.close(); } catch {} }
+}
+
+// ---------- market + account ----------
+const STABLES = new Set(['USDT', 'USDC', 'FDUSD', 'BUSD', 'TUSD', 'DAI', 'USDP']);
+const info = s => S.symbols[s];
+const tick = s => +((info(s)?.filters || []).find(f => f.filterType === 'PRICE_FILTER')?.tickSize || 1e-8);
+const step = s => +((info(s)?.filters || []).find(f => f.filterType === 'LOT_SIZE')?.stepSize || 1e-8);
+const minQty = s => +((info(s)?.filters || []).find(f => f.filterType === 'LOT_SIZE')?.minQty || 0);
+const minNotional = s => +((info(s)?.filters || []).find(f => f.filterType === 'NOTIONAL' || f.filterType === 'MIN_NOTIONAL')?.minNotional || 0);
+const price = s => +(S.tickers[s]?.lastPrice || 0);
+const free = a => +(S.balances.find(b => b.asset === a)?.free || 0);
+
+function normAsset(a) { return a.startsWith('LD') && a.length > 2 && !S.tickers[a + 'USDT'] ? a.slice(2) : a; }
+function priceInfo(asset) {
+  const a = normAsset(asset);
+  if (STABLES.has(a)) return [1, 0];
+  for (const q of ['USDT', 'FDUSD', 'USDC']) { const t = S.tickers[a + q]; if (t && +t.lastPrice > 0) return [+t.lastPrice, +t.priceChangePercent]; }
+  const t = S.tickers[a + 'BTC'], b = S.tickers.BTCUSDT; if (t && b) return [t.lastPrice * b.lastPrice, +t.priceChangePercent];
+  return [0, 0];
+}
+function tradeSym(asset) { const a = normAsset(asset); for (const q of ['USDT', 'FDUSD', 'USDC', 'BTC']) if (info(a + q)?.status === 'TRADING') return a + q; return null; }
+
+async function loadMarket() {
+  try {
+    if (!Object.keys(S.symbols).length) {
+      const ex = await pub('exchangeInfo', {}, '/api/v3/exchangeInfo');
+      const m = {}; for (const s of ex.symbols) m[s.symbol] = {symbol: s.symbol, status: s.status, baseAsset: s.baseAsset, quoteAsset: s.quoteAsset, filters: s.filters};
+      S.symbols = m;
+    }
+    const list = await pub('ticker.24hr', {}, '/api/v3/ticker/24hr');
+    const m = {}; for (const t of list) m[t.symbol] = t; S.tickers = m;
+    checkAlerts();
+    render();
+  } catch (e) { toast('خطأ في بيانات السوق: ' + e.message); }
+}
+
+const watched = () => store.get('watch_' + (S.testnet ? 't' : 'm'), {});
+async function refreshAccount() {
+  if (!hasKeys()) { S.balances = []; S.openOrders = []; render(); return; }
+  try {
+    const acc = await api.signed('account.status', {omitZeroBalances: true});
+    S.balances = acc.balances.filter(b => +b.free + +b.locked > 0);
+    const orders = await api.signed('openOrders.status');
+    S.openOrders = orders.sort((a, b) => b.time - a.time);
+    await watchOrders(orders);
+    render();
+  } catch (e) { $('portMsg').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+async function watchOrders(current) {
+  const prev = watched(), now = {};
+  for (const o of current) now[o.orderId] = o.symbol;
+  for (const [id, sym] of Object.entries(prev)) {
+    if (now[id]) continue;
+    try {
+      const o = await api.signed('order.status', {symbol: sym, orderId: +id});
+      const filled = +o.executedQty, avg = filled > 0 ? o.cummulativeQuoteQty / filled : +o.price;
+      if (o.status === 'FILLED') notify(`✅ تم تنفيذ أمر ${sideAr(o.side)} ${o.symbol}`, `الكمية ${pf(filled)} بمتوسط ${pf(avg)}`);
+      else if (filled > 0) notify(`⚠️ أمر ${o.symbol} اتقفل منفذ جزئيًا`, `${pf(filled)} من ${pf(+o.origQty)}`);
+    } catch {}
+  }
+  store.set('watch_' + (S.testnet ? 't' : 'm'), now);
+}
+
+// ---------- render: portfolio / markets / orders ----------
+function render() {
+  renderPortfolio(); renderMarkets(); renderOrders();
+  if (S.view === 'trade') { renderTradeHeader(); updForm(); }
+}
+function renderPortfolio() {
+  const msg = $('portMsg');
+  if (!hasKeys()) {
+    msg.innerHTML = store.get(vaultKey(), null)
+      ? `<div class="card">المفاتيح مقفولة. <button class="pri sm" id="unl">فتح</button></div>`
+      : `<div class="card">أضف مفاتيح Binance API عشان تشوف محفظتك. <button class="pri sm" data-go="settings">الإعدادات</button></div>`;
+    $('unl')?.addEventListener('click', unlockPrompt);
+  } else if (!msg.querySelector('.err')) msg.innerHTML = '';
+  const rows = S.balances.map(b => { const [p, c] = priceInfo(b.asset); const amt = +b.free + +b.locked; return {a: b.asset, amt, p, c, v: amt * p}; }).sort((x, y) => y.v - x.v);
+  const tot = rows.reduce((s, r) => s + r.v, 0), prev = rows.reduce((s, r) => s + r.v / (1 + r.c / 100), 0);
+  const ch = prev > 0 ? (tot / prev - 1) * 100 : 0;
+  $('tot').textContent = usd(tot);
+  $('totc').textContent = pct(ch); $('totc').className = 'n ' + cls(ch);
+  $('hold').innerHTML = rows.length ? rows.map(r => { const ts = tradeSym(r.a);
+    return `<div class="row ${ts ? 'tap' : ''}" ${ts ? `data-sym="${ts}"` : ''}><div class="grow"><b>${esc(r.a)}</b><div class="hint n" style="margin:0">${pf(r.amt)}</div></div>
+      <div class="end"><div class="n">${usd(r.v)}</div><div class="n ${cls(r.c)}" style="font-size:13px">${pct(r.c)}</div></div></div>`; }).join('')
+    : '<div class="empty">مفيش أرصدة لسه</div>';
+}
+function renderMarkets() {
+  if (S.view !== 'mkt') return;
+  const q = $('mktSearch').value.trim().toUpperCase(), quote = $('mktQuote').value, sort = segVal('mktSort');
+  let list = Object.values(S.tickers).filter(t => { const i = info(t.symbol);
+    return i && i.status === 'TRADING' && i.quoteAsset === quote && (!q || i.baseAsset.includes(q)); });
+  if (sort === 'fav') list = list.filter(t => S.favs.has(t.symbol));
+  list.sort(sort === 'up' ? (a, b) => b.priceChangePercent - a.priceChangePercent
+          : sort === 'down' ? (a, b) => a.priceChangePercent - b.priceChangePercent
+          : (a, b) => b.quoteVolume - a.quoteVolume);
+  $('mktList').innerHTML = list.slice(0, 150).map(t => `<div class="row tap" data-sym="${t.symbol}">
+      <div class="grow"><b>${S.favs.has(t.symbol) ? '★ ' : ''}${esc(info(t.symbol).baseAsset)}</b><span class="mute">/${quote}</span>
+      <div class="hint" style="margin:0">حجم <span class="n">${cmp(+t.quoteVolume)}</span></div></div>
+      <div class="end"><div class="n">${pf(+t.lastPrice)}</div><div class="n ${cls(+t.priceChangePercent)}" style="font-size:13px">${pct(+t.priceChangePercent)}</div></div></div>`).join('')
+    || '<div class="empty">مفيش نتائج</div>';
+}
+function orderRow(o, cancel) {
+  const p = +o.price > 0 ? pf(+o.price) : (+o.executedQty > 0 ? pf(o.cummulativeQuoteQty / o.executedQty) : 'ماركت');
+  return `<div class="row"><div class="grow">
+      <div><b>${esc(o.symbol)}</b> <span class="tag ${o.side === 'BUY' ? 'b' : 's'}">${sideAr(o.side)}</span> <span class="hint">${esc(typeAr(o))}</span></div>
+      ${+o.stopPrice > 0 ? `<div class="hint" style="margin:0">سعر التفعيل <span class="n">${pf(+o.stopPrice)}</span></div>` : ''}
+      <div class="hint" style="margin:0">السعر <span class="n">${p}</span> · المنفذ <span class="n">${pf(+o.executedQty)} / ${pf(+o.origQty)}</span></div>
+      <div class="hint" style="margin:0">${statusAr(o.status)} · ${dt(o.time || o.updateTime || o.transactTime)}</div></div>
+      ${cancel ? `<button class="sm sell" data-cancel="${o.symbol}|${o.orderId}">إلغاء</button>` : ''}</div>`;
+}
+function renderOrders() {
+  $('cancelAll').hidden = !S.openOrders.length;
+  $('ordList').innerHTML = !hasKeys() ? '<div class="empty">أضف مفاتيح API وافتحها الأول</div>'
+    : S.openOrders.length ? S.openOrders.map(o => orderRow(o, true)).join('') : '<div class="empty">مفيش أوامر مفتوحة</div>';
+}
+$('ordList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cancel]'); if (!b) return;
+  const [symbol, id] = b.dataset.cancel.split('|');
+  if (!await ask('إلغاء الأمر؟', `${symbol} #${id}`, 'إلغاء الأمر', true)) return;
+  try { await api.signed('order.cancel', {symbol, orderId: +id}); toast('اتلغى ✅'); } catch (e) { toast(e.message); }
+  refreshAccount();
+});
+$('cancelAll').addEventListener('click', async () => {
+  if (!await ask('إلغاء كل الأوامر؟', `${S.openOrders.length} أمر مفتوح`, 'إلغاء الكل', true)) return;
+  for (const s of new Set(S.openOrders.map(o => o.symbol))) { try { await api.signed('openOrders.cancelAll', {symbol: s}); } catch (e) { toast(e.message); } }
+  refreshAccount();
+});
+$('mktSearch').addEventListener('input', renderMarkets);
+$('mktQuote').addEventListener('change', renderMarkets);
+segInit('mktSort', renderMarkets);
+
+// ---------- chart ----------
+let chart, candles, vol, ma20, ema50, bbU, bbL, rsiS, rsiLines = [], data = [], trades = [], orderLines = [], prec = 2;
+let klineStream, bookStream;
+function initChart() {
+  if (chart || typeof LightweightCharts === 'undefined') return;
+  chart = LightweightCharts.createChart($('chart'), {autoSize: true,
+    layout: {background: {color: '#0b0e11'}, textColor: '#b7bdc6'},
+    grid: {vertLines: {color: '#1e2329'}, horzLines: {color: '#1e2329'}},
+    timeScale: {timeVisible: true, secondsVisible: false, borderColor: '#2b3139'},
+    rightPriceScale: {borderColor: '#2b3139'}, crosshair: {mode: 0}});
+  candles = chart.addCandlestickSeries({upColor: '#0ecb81', downColor: '#f6465d', borderVisible: false, wickUpColor: '#0ecb81', wickDownColor: '#f6465d'});
+  vol = chart.addHistogramSeries({priceFormat: {type: 'volume'}, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false});
+  const line = c => chart.addLineSeries({color: c, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false});
+  ma20 = line('#f0b90b'); ema50 = line('#3d8bfd'); bbU = line('#8e7cc3'); bbL = line('#8e7cc3');
+  rsiS = chart.addLineSeries({color: '#c77dff', lineWidth: 1, priceScaleId: 'rsi', priceLineVisible: false});
+  chart.subscribeCrosshairMove(p => legend(p && p.seriesData ? p.seriesData.get(candles) : null));
+}
+function legend(d) {
+  d = d || data[data.length - 1]; const f = v => fx(v, prec);
+  $('legend').textContent = d ? `O ${f(d.open)}  H ${f(d.high)}  L ${f(d.low)}  C ${f(d.close)}` : '';
+}
+const volBar = d => ({time: d.time, value: d.volume, color: d.close >= d.open ? 'rgba(14,203,129,.4)' : 'rgba(246,70,93,.4)'});
+function smaL(n) { const o = []; let s = 0; for (let i = 0; i < data.length; i++) { s += data[i].close; if (i >= n) s -= data[i - n].close; if (i >= n - 1) o.push({time: data[i].time, value: s / n}); } return o; }
+function emaL(n) { const o = [], k = 2 / (n + 1); let e = null; for (let i = 0; i < data.length; i++) { const c = data[i].close; e = e === null ? c : c * k + e * (1 - k); if (i >= n - 1) o.push({time: data[i].time, value: e}); } return o; }
+function bbLs(n, m) { const u = [], l = []; for (let i = n - 1; i < data.length; i++) { let s = 0; for (let j = i - n + 1; j <= i; j++) s += data[j].close; const mean = s / n; let v = 0;
+  for (let j = i - n + 1; j <= i; j++) v += (data[j].close - mean) ** 2; const sd = Math.sqrt(v / n); u.push({time: data[i].time, value: mean + m * sd}); l.push({time: data[i].time, value: mean - m * sd}); } return [u, l]; }
+function rsiL(n) { const o = []; let g = 0, l = 0; const val = () => l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  for (let i = 1; i < data.length; i++) { const ch = data[i].close - data[i - 1].close, up = Math.max(ch, 0), dn = Math.max(-ch, 0);
+    if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; o.push({time: data[i].time, value: val()}); } }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; o.push({time: data[i].time, value: val()}); } } return o; }
+function drawIndicators() {
+  if (!chart) return; const I = S.ind;
+  ma20.setData(I.ma ? smaL(20) : []); ema50.setData(I.ema ? emaL(50) : []);
+  if (I.bb) { const [u, l] = bbLs(20, 2); bbU.setData(u); bbL.setData(l); } else { bbU.setData([]); bbL.setData([]); }
+  rsiLines.forEach(p => rsiS.removePriceLine(p)); rsiLines = [];
+  if (I.rsi) { rsiS.setData(rsiL(14)); rsiLines = [70, 30].map(p => rsiS.createPriceLine({price: p, color: '#474d57', lineWidth: 1, lineStyle: 2, axisLabelVisible: false})); }
+  else rsiS.setData([]);
+  vol.setData(I.vol ? data.map(volBar) : []);
+  candles.priceScale().applyOptions({scaleMargins: {top: 0.05, bottom: I.rsi ? 0.34 : I.vol ? 0.22 : 0.05}});
+  chart.priceScale('vol').applyOptions({scaleMargins: {top: I.rsi ? 0.86 : 0.8, bottom: 0}});
+  chart.priceScale('rsi').applyOptions({scaleMargins: {top: 0.68, bottom: I.vol ? 0.16 : 0.02}});
+}
+function drawMarkers() {
+  if (!chart) return; const ms = [];
+  for (const tr of trades) { let lo = 0, hi = data.length - 1, idx = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (data[m].time <= tr.t) { idx = m; lo = m + 1; } else hi = m - 1; }
+    if (idx < 0) continue;
+    ms.push({time: data[idx].time, position: tr.b ? 'belowBar' : 'aboveBar', color: tr.b ? '#0ecb81' : '#f6465d', shape: tr.b ? 'arrowUp' : 'arrowDown', text: (tr.b ? 'B ' : 'S ') + tr.p}); }
+  ms.sort((a, b) => a.time - b.time); candles.setMarkers(ms);
+}
+function drawOrderLines() {
+  if (!chart) return;
+  orderLines.forEach(l => candles.removePriceLine(l)); orderLines = [];
+  for (const o of S.openOrders.filter(o => o.symbol === S.sym)) {
+    const color = o.side === 'BUY' ? '#0ecb81' : '#f6465d', tag = o.side === 'BUY' ? 'BUY ' : 'SELL ';
+    if (+o.price > 0) orderLines.push(candles.createPriceLine({price: +o.price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: tag + pf(+o.origQty)}));
+    if (+o.stopPrice > 0) orderLines.push(candles.createPriceLine({price: +o.stopPrice, color, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'STOP ' + tag}));
+  }
+}
+async function loadChart() {
+  initChart(); if (!chart) { $('legend').textContent = 'تعذر تحميل مكتبة الشارت'; return; }
+  klineStream?.close();
+  const sym = S.sym, iv = S.interval;
+  prec = decOf(tick(sym));
+  try {
+    const rows = await pub('klines', {symbol: sym, interval: iv, limit: 500}, `/api/v3/klines?symbol=${sym}&interval=${iv}&limit=500`);
+    if (sym !== S.sym || iv !== S.interval) return;
+    data = rows.map(r => ({time: r[0] / 1000, open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5]}));
+    candles.applyOptions({priceFormat: {type: 'price', precision: prec, minMove: 1 / 10 ** prec}});
+    candles.setData(data); drawIndicators(); legend();
+    chart.timeScale().setVisibleLogicalRange({from: Math.max(0, data.length - 120), to: data.length + 3});
+  } catch (e) { toast('الشارت: ' + e.message); }
+  klineStream = new Stream(`${sym.toLowerCase()}@kline_${iv}`, m => {
+    const k = m.k; if (!k || sym !== S.sym) return;
+    const b = {time: k.t / 1000, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v};
+    const last = data[data.length - 1]; if (!last) return;
+    if (b.time === last.time) data[data.length - 1] = b; else if (b.time > last.time) data.push(b); else return;
+    candles.update(b); drawIndicators(); legend();
+    if (S.tickers[sym]) S.tickers[sym].lastPrice = String(b.close);
+    renderTradeHeader();
+  });
+  drawOrderLines();
+  trades = [];
+  if (hasKeys()) {
+    try { const t = await api.signed('myTrades', {symbol: sym, limit: 200}); trades = t.map(x => ({t: x.time / 1000, b: x.isBuyer, p: pf(+x.price)})); } catch {}
+  }
+  drawMarkers();
+}
+const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d', '1w'];
+$('intervals').innerHTML = INTERVALS.map(i => `<button class="sm" data-iv="${i}">${i}</button>`).join('');
+$('intervals').addEventListener('click', e => { const b = e.target.closest('[data-iv]'); if (!b) return; S.interval = b.dataset.iv; store.set('interval', S.interval); markChips(); loadChart(); });
+const INDS = [['ma', 'MA 20'], ['ema', 'EMA 50'], ['bb', 'Bollinger'], ['rsi', 'RSI'], ['vol', 'Volume']];
+$('indis').innerHTML = INDS.map(([k, t]) => `<button class="sm" data-ind="${k}">${t}</button>`).join('');
+$('indis').addEventListener('click', e => { const b = e.target.closest('[data-ind]'); if (!b) return; S.ind[b.dataset.ind] = !S.ind[b.dataset.ind]; store.set('ind', S.ind); markChips(); drawIndicators(); });
+function markChips() {
+  $('intervals').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.iv === S.interval));
+  $('indis').querySelectorAll('button').forEach(b => b.classList.toggle('on', !!S.ind[b.dataset.ind]));
+}
+
+// ---------- trade view ----------
+function renderTradeHeader() {
+  const i = info(S.sym), t = S.tickers[S.sym];
+  $('symName').textContent = i ? `${i.baseAsset}/${i.quoteAsset}` : S.sym;
+  $('favBtn').textContent = S.favs.has(S.sym) ? '★' : '☆';
+  if (t) { const c = +t.priceChangePercent;
+    $('symPrice').textContent = fx(+t.lastPrice, decOf(tick(S.sym))); $('symPrice').className = 'big n ' + cls(c);
+    $('symChg').textContent = pct(c); $('symChg').className = 'n ' + cls(c);
+    $('symHL').textContent = `H ${pf(+t.highPrice)}  L ${pf(+t.lowPrice)}  Vol ${cmp(+t.quoteVolume)}`; }
+}
+function openTrade() {
+  renderTradeHeader(); markChips(); loadChart();
+  const lp = price(S.sym); $('price').value = lp ? fx(lp, decOf(tick(S.sym))) : '';
+  $('qty').value = ''; $('fres').textContent = '';
+  showSub(segVal('subTabs'));
+  updForm();
+}
+function stopTradeStreams() { klineStream?.close(); klineStream = null; bookStream?.close(); bookStream = null; }
+$('pickSym').addEventListener('click', () => go('mkt'));
+$('favBtn').addEventListener('click', () => { S.favs.has(S.sym) ? S.favs.delete(S.sym) : S.favs.add(S.sym); store.set('favs', [...S.favs]); renderTradeHeader(); });
+$('alertHere').addEventListener('click', () => { go('alerts'); $('alSym').value = S.sym; alCur(); });
+segInit('subTabs', showSub);
+function showSub(v) {
+  ['form', 'book', 'hist', 'cmp'].forEach(k => $('p-' + k).hidden = k !== v);
+  bookStream?.close(); bookStream = null;
+  if (v === 'book') startBook();
+  if (v === 'hist') loadHist();
+  if (v === 'cmp') loadCmp();
+}
+
+// order book
+function startBook() {
+  $('book').innerHTML = '<div class="empty">جاري التحميل…</div>';
+  let pending = null;
+  bookStream = new Stream(`${S.sym.toLowerCase()}@depth20@100ms`, m => {
+    if (!m.bids) return; const first = !pending; pending = m;
+    if (first) requestAnimationFrame(() => { drawBook(pending); pending = null; });
+  });
+}
+function drawBook(m) {
+  const lv = rows => rows.slice(0, 15).map(r => [+r[0], +r[1]]);
+  const bids = lv(m.bids), asks = lv(m.asks).reverse(), mx = Math.max(...bids.concat(asks).map(r => r[1]), 1e-12);
+  const row = (r, c) => `<div class="r"><span class="bar" style="width:${(r[1] / mx * 100).toFixed(1)}%;background:${c}"></span><span style="color:${c}">${pf(r[0])}</span><span>${pf(r[1])}</span></div>`;
+  const bb = bids[0]?.[0], ba = asks[asks.length - 1]?.[0];
+  $('book').innerHTML = `<div class="r mute"><span>Price</span><span>Amount</span></div>` + asks.map(r => row(r, '#f6465d')).join('')
+    + (bb && ba ? `<div class="r" style="padding:8px 6px;font-size:16px;font-weight:700"><span>${pf((bb + ba) / 2)}</span><span class="mute" style="font-size:12px;font-weight:400">Spread ${fx((ba - bb) / bb * 100, 3)}%</span></div>` : '')
+    + bids.map(r => row(r, '#0ecb81')).join('');
+}
+
+// history
+segInit('histMode', loadHist);
+async function loadHist() {
+  const el = $('hist');
+  if (!hasKeys()) { el.innerHTML = '<div class="empty">أضف مفاتيح API وافتحها الأول</div>'; return; }
+  el.innerHTML = '<div class="empty">جاري التحميل…</div>';
+  try {
+    if (segVal('histMode') === 'o') {
+      const o = await api.signed('allOrders', {symbol: S.sym, limit: 100});
+      el.innerHTML = o.sort((a, b) => b.time - a.time).map(x => orderRow(x, false)).join('') || '<div class="empty">مفيش أوامر</div>';
+    } else {
+      const t = await api.signed('myTrades', {symbol: S.sym, limit: 200});
+      el.innerHTML = t.sort((a, b) => b.time - a.time).map(x => `<div class="row"><div class="grow">
+        <b class="${x.isBuyer ? 'up' : 'down'}">${x.isBuyer ? 'شراء' : 'بيع'}</b> <span class="hint">${dt(x.time)}</span>
+        <div class="hint" style="margin:0">الكمية <span class="n">${esc(x.qty)}</span> بسعر <span class="n">${esc(x.price)}</span></div>
+        <div class="hint" style="margin:0">الإجمالي <span class="n">${esc(x.quoteQty)}</span> · العمولة <span class="n">${esc(x.commission)} ${esc(x.commissionAsset)}</span></div></div></div>`).join('') || '<div class="empty">مفيش صفقات</div>';
+    }
+  } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+// cross-exchange compare
+async function loadCmp() {
+  const b = info(S.sym)?.baseAsset || '', bin = price(b + 'USDT') || price(S.sym);
+  $('cmp').innerHTML = '<div class="empty">جاري التحميل…</div>';
+  const j = async u => { const r = await fetch(u); return r.json(); };
+  const src = [
+    ['OKX', async () => +(await j(`https://www.okx.com/api/v5/market/ticker?instId=${b}-USDT`)).data[0].last],
+    ['Bybit', async () => +(await j(`https://api.bybit.com/v5/market/tickers?category=spot&symbol=${b}USDT`)).result.list[0].lastPrice],
+    ['KuCoin', async () => +(await j(`https://api.kucoin.com/api/v1/market/orderbook/level1?symbol=${b}-USDT`)).data.price],
+    ['Gate.io', async () => +(await j(`https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${b}_USDT`))[0].last]
+  ];
+  const res = await Promise.allSettled(src.map(s => s[1]()));
+  $('cmp').innerHTML = `<div class="row"><span class="grow"><b>Binance</b></span><span class="n">${pf(bin)}</span></div>` + src.map((s, i) => {
+    const v = res[i].status === 'fulfilled' && res[i].value > 0 ? res[i].value : null;
+    return `<div class="row"><span class="grow">${s[0]}</span>${v ? `<span class="n">${pf(v)}</span> <span class="n ${cls(v - bin)}" style="font-size:13px">${bin ? pct((v - bin) / bin * 100) : ''}</span>` : '<span class="mute">غير متاح</span>'}</div>`;
+  }).join('');
+}
+
+// ---------- order form ----------
+const KINDS = {
+  limit: {t: () => 'ليمت', price: 1, d: b => `أمر ${b ? 'شراء' : 'بيع'} بسعر محدد، بيتنفذ لما السوق يوصل للسعر ده أو أحسن.`},
+  market: {t: () => 'ماركت', d: b => `${b ? 'شراء' : 'بيع'} فوري بأفضل سعر متاح دلوقتي.`},
+  maker: {t: () => 'ليمت ميكر (Post Only)', price: 1, d: () => 'زي الليمت، بس بيترفض لو كان هيتنفذ فورًا. بيضمنلك عمولة الميكر الأقل.'},
+  stopMarket: {t: () => 'ستوب ماركت', stop: 1, d: b => `لما السعر يوصل لسعر التفعيل (فوق أو تحت السعر الحالي)، بيتبعت أمر ${b ? 'شراء' : 'بيع'} ماركت.`},
+  stopLimit: {t: () => 'ستوب ليمت', stop: 1, price: 1, d: b => `لما السعر يوصل لسعر التفعيل، بيتبعت أمر ${b ? 'شراء' : 'بيع'} ليمت بالسعر اللي تحدده.`},
+  trail: {t: b => b ? 'تريلينج ستوب شراء' : 'تريلينج ستوب بيع', trail: 1,
+    d: b => b ? 'لو السعر نزل، نقطة التفعيل بتنزل وراه وتفضل فوقه بالنسبة اللي تحددها. لو السعر طلع ولمسها، بيشتري ماركت.'
+              : 'لو السعر طلع، نقطة التفعيل بتطلع وراه وتفضل تحته بالنسبة اللي تحددها. لو السعر نزل ولمسها، بيبيع ماركت.'},
+  trailLimit: {t: b => b ? 'تريلينج ستوب ليمت شراء' : 'تريلينج ستوب ليمت بيع', trail: 1, price: 1,
+    d: b => b ? 'لو السعر نزل، نقطة التفعيل بتنزل وراه وتفضل فوقه بالنسبة اللي تحددها. لو السعر طلع ولمسها، بيبعت أمر شراء ليمت بالسعر اللي تحدده.'
+              : 'لو السعر طلع، نقطة التفعيل بتطلع وراه وتفضل تحته بالنسبة اللي تحددها. لو السعر نزل ولمسها، بيبعت أمر بيع ليمت بالسعر اللي تحدده.'}
+};
+const isBuy = () => segVal('side') === 'BUY';
+function fillKinds() { const cur = $('kind').value || 'limit';
+  $('kind').innerHTML = Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v.t(isBuy())}</option>`).join(''); $('kind').value = cur; }
+$('trailChips').innerHTML = ['0.5', '1', '2', '5'].map(p => `<button class="sm" data-tr="${p}">${p}%</button>`).join('');
+$('trailChips').addEventListener('click', e => { const b = e.target.closest('[data-tr]'); if (b) { $('trail').value = b.dataset.tr; updForm(); } });
+$('pctChips').innerHTML = [25, 50, 75, 100].map(p => `<button class="sm" data-pc="${p}">${p}%</button>`).join('');
+$('pctChips').addEventListener('click', e => { const b = e.target.closest('[data-pc]'); if (!b) return;
+  const p = +b.dataset.pc, i = info(S.sym), ep = effPrice(); if (!i || !(ep > 0)) return;
+  const amt = isBuy() ? free(i.quoteAsset) * (p >= 100 ? 0.998 : p / 100) / ep : free(i.baseAsset) * p / 100;
+  $('qty').value = fx(floorTo(amt, step(S.sym)), decOf(step(S.sym))); updForm(); });
+segInit('side', () => { fillKinds(); updForm(); });
+['kind', 'stop', 'trail', 'price', 'qty'].forEach(id => $(id).addEventListener('input', updForm));
+$('kind').addEventListener('change', updForm);
+
+function effPrice() {
+  const k = $('kind').value, lp = price(S.sym), tr = num($('trail').value) || 0;
+  if (k === 'market') return lp;
+  if (k === 'stopMarket') return num($('stop').value) || 0;
+  if (k === 'trail') return lp * (isBuy() ? 1 + tr / 100 : 1 - tr / 100);
+  return num($('price').value) || 0;
+}
+function formState() {
+  const i = info(S.sym), k = $('kind').value, K = KINDS[k], b = isBuy(), lp = price(S.sym);
+  const qty = floorTo(num($('qty').value) || 0, step(S.sym)), total = effPrice() * qty;
+  const avail = i ? (b ? free(i.quoteAsset) : free(i.baseAsset)) : 0, tr = num($('trail').value);
+  let err = null;
+  if (!i) err = 'بيانات الزوج مش متاحة';
+  else if (K.stop && !(num($('stop').value) > 0)) err = 'اكتب سعر التفعيل';
+  else if (K.stop && Math.abs(num($('stop').value) - lp) / (lp || 1) < 1e-4) err = 'سعر التفعيل لازم يكون مختلف عن السعر الحالي';
+  else if (K.trail && !(tr >= 0.1 && tr <= 20)) err = 'نسبة التريلينج لازم تكون بين 0.1% و 20%';
+  else if (K.price && !(num($('price').value) > 0)) err = 'اكتب السعر';
+  else if (!(qty > 0)) err = 'اكتب الكمية';
+  else if (qty < minQty(S.sym)) err = 'أقل كمية مسموحة ' + pf(minQty(S.sym));
+  else if (total < minNotional(S.sym)) err = `أقل قيمة للأمر ${pf(minNotional(S.sym))} ${i.quoteAsset}`;
+  else if (!hasKeys()) err = 'لازم تفتح مفاتيح API من الإعدادات';
+  else if (b && total > avail * 1.001) err = `رصيد ${i.quoteAsset} مش كفاية`;
+  else if (!b && qty > avail + 1e-12) err = `رصيد ${i.baseAsset} مش كفاية`;
+  return {i, k, K, b, lp, qty, total, avail, tr, err};
+}
+function updForm() {
+  const f = formState(), i = f.i;
+  $('kdesc').textContent = f.K.d(f.b);
+  $('f-stop').hidden = !f.K.stop; $('f-trail').hidden = !f.K.trail; $('f-price').hidden = !f.K.price;
+  $('f-mkt').textContent = f.k === 'market' ? `سعر السوق ≈ ${pf(f.lp)}` : '';
+  $('priceLbl').textContent = (f.K.stop || f.K.trail ? 'سعر الليمت بعد التفعيل' : 'السعر') + (i ? ` (${i.quoteAsset})` : '');
+  $('qtyLbl').textContent = 'الكمية' + (i ? ` (${i.baseAsset})` : '');
+  const s = num($('stop').value);
+  $('stopHint').textContent = s > 0 && f.lp ? (s > f.lp ? `هيتفعل لما السعر يطلع لـ ${pf(s)}` : `هيتفعل لما السعر ينزل لـ ${pf(s)}`) : '';
+  $('trailHint').textContent = f.tr > 0 && f.lp ? `نقطة التفعيل دلوقتي ≈ ${pf(f.lp * (f.b ? 1 + f.tr / 100 : 1 - f.tr / 100))} وهتتحرك مع السعر` : '';
+  $('totLbl').textContent = f.K.stop || f.K.trail ? 'الإجمالي التقريبي' : 'الإجمالي';
+  $('ftot').textContent = `${pf(f.total)} ${i?.quoteAsset || ''}`;
+  $('favail').textContent = i ? `${pf(f.avail)} ${f.b ? i.quoteAsset : i.baseAsset}` : '';
+  $('fnote').textContent = f.K.stop || f.K.trail ? 'الأمر بيتسجل في بينانس نفسها، فبيشتغل حتى لو الصفحة مقفولة. الرصيد بيتحجز من أول ما تحط الأمر.' : '';
+  $('submit').textContent = `${f.b ? 'شراء' : 'بيع'} ${i?.baseAsset || ''}`;
+  $('submit').className = (f.b ? 'buy' : 'sell') + ' wide';
+  $('submit').disabled = !!f.err;
+  $('fval').textContent = f.err && ($('qty').value || f.err.includes('مفاتيح')) ? f.err : '';
+}
+$('submit').addEventListener('click', async () => {
+  const f = formState(); if (f.err) return;
+  const sym = S.sym, tk = tick(sym), pd = decOf(tk), qd = decOf(step(sym));
+  const s = num($('stop').value), up = s > f.lp, useSL = f.b ? up : !up;
+  const type = {limit: 'LIMIT', market: 'MARKET', maker: 'LIMIT_MAKER',
+    stopMarket: useSL ? 'STOP_LOSS' : 'TAKE_PROFIT', stopLimit: useSL ? 'STOP_LOSS_LIMIT' : 'TAKE_PROFIT_LIMIT',
+    trail: 'STOP_LOSS', trailLimit: 'STOP_LOSS_LIMIT'}[f.k];
+  const p = {symbol: sym, side: f.b ? 'BUY' : 'SELL', type, quantity: fx(f.qty, qd), newOrderRespType: 'RESULT'};
+  if (['LIMIT', 'STOP_LOSS_LIMIT', 'TAKE_PROFIT_LIMIT'].includes(type)) p.timeInForce = 'GTC';
+  if (f.K.price) p.price = fx(floorTo(num($('price').value), tk), pd);
+  if (f.K.stop) p.stopPrice = fx(floorTo(s, tk), pd);
+  if (f.K.trail) p.trailingDelta = Math.round(f.tr * 100);
+  const ok = await ask('تأكيد الأمر', `${KINDS[f.k].t(f.b)} — ${f.b ? 'شراء' : 'بيع'} ${p.quantity} ${f.i.baseAsset} — الإجمالي ≈ ${pf(f.total)} ${f.i.quoteAsset}`,
+    `تأكيد ${f.b ? 'الشراء' : 'البيع'}`, !f.b);
+  if (!ok) return;
+  $('submit').disabled = true; $('fres').className = ''; $('fres').textContent = 'جاري الإرسال…';
+  try {
+    const o = await api.signed('order.place', p);
+    $('fres').className = 'ok'; $('fres').textContent = `تم إرسال الأمر ✅ الحالة: ${statusAr(o.status)}`; $('qty').value = '';
+    await refreshAccount(); drawOrderLines();
+  } catch (e) { $('fres').className = 'err'; $('fres').textContent = e.message; }
+  updForm();
+});
+
+// ---------- price alerts ----------
+const alerts = () => store.get('alerts', []);
+function checkAlerts() {
+  const list = alerts(); let ch = false;
+  for (const a of list) { if (!a.active) continue; const p = price(a.symbol); if (!(p > 0)) continue;
+    if (a.above ? p >= a.target : p <= a.target) { a.active = false; a.hit = Date.now(); ch = true;
+      notify(`🔔 تنبيه سعر ${a.symbol}`, `السعر وصل ${pf(p)} (${a.above ? 'فوق' : 'تحت'} ${pf(a.target)})`); } }
+  if (ch) { store.set('alerts', list); if (S.view === 'alerts') renderAlerts(); }
+}
+function alCur() {
+  const s = $('alSym').value.trim().toUpperCase(), p = price(s);
+  $('alCur').textContent = p ? `السعر الحالي ${pf(p)}` : s ? 'الزوج ده مش موجود' : '';
+  $('alChips').innerHTML = p ? [-10, -5, 5, 10].map(x => `<button class="sm" data-al="${x}">${x > 0 ? '+' : ''}${x}%</button>`).join('') : '';
+}
+$('alSym').addEventListener('input', alCur);
+$('alChips').addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (!b) return;
+  const p = price($('alSym').value.trim().toUpperCase()); $('alTarget').value = pf(p * (1 + b.dataset.al / 100)); });
+$('alAdd').addEventListener('click', () => {
+  const s = $('alSym').value.trim().toUpperCase(), t = num($('alTarget').value), p = price(s);
+  if (!p) return toast('الزوج ده مش موجود'); if (!(t > 0)) return toast('اكتب السعر المستهدف');
+  store.set('alerts', [...alerts(), {id: Date.now(), symbol: s, target: t, above: t >= p, active: true}]);
+  $('alTarget').value = ''; toast(t >= p ? `هينبهك لما ${s} يطلع لـ ${pf(t)}` : `هينبهك لما ${s} ينزل لـ ${pf(t)}`); renderAlerts();
+});
+function renderAlerts() {
+  if (!$('alSym').value) { $('alSym').value = S.sym; } alCur();
+  const l = alerts();
+  $('alList').innerHTML = l.length ? l.map(a => `<div class="row"><div class="grow"><b>${esc(a.symbol)}</b>
+      <div class="hint" style="margin:0">${a.above ? 'لما يطلع فوق' : 'لما ينزل تحت'} <span class="n">${pf(a.target)}</span> · الحالي <span class="n">${pf(price(a.symbol))}</span></div></div>
+      ${a.active ? '<span>🔔</span>' : `<button class="sm" data-re="${a.id}">تفعيل تاني</button>`}
+      <button class="sm" data-rm="${a.id}">حذف</button></div>`).join('') : '<div class="empty">مفيش تنبيهات</div>';
+}
+$('alList').addEventListener('click', e => {
+  const r = e.target.closest('[data-rm]'), a = e.target.closest('[data-re]'); let l = alerts();
+  if (r) l = l.filter(x => String(x.id) !== r.dataset.rm);
+  else if (a) l.forEach(x => { if (String(x.id) === a.dataset.re) x.active = true; });
+  else return;
+  store.set('alerts', l); renderAlerts();
+});
+
+// ---------- blockchain wallets ----------
+const CHAINS = {btc: ['Bitcoin (BTC)', 'BTC'], eth: ['Ethereum (ETH)', 'ETH'], bsc: ['BNB Chain (BNB)', 'BNB'], tron: ['Tron (TRX)', 'TRX'],
+  ethUSDT: ['USDT - ERC20', 'USDT'], bscUSDT: ['USDT - BEP20', 'USDT'], tronUSDT: ['USDT - TRC20', 'USDT']};
+$('wChain').innerHTML = Object.entries(CHAINS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('');
+$('wChain').value = 'tronUSDT';
+const wallets = () => store.get('wallets', []);
+const hexNum = h => { let v = 0; for (const c of h.replace(/^0x/, '')) v = v * 16 + parseInt(c, 16); return v; };
+async function rpc(url, method, params) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method, params})});
+  const j = await r.json(); if (!j.result) throw new Error('rpc'); return j.result;
+}
+async function walletBalance(w) {
+  const a = w.address.trim();
+  if (w.chain === 'btc') { const j = await (await fetch(`https://mempool.space/api/address/${a}`)).json();
+    return (j.chain_stats.funded_txo_sum - j.chain_stats.spent_txo_sum + j.mempool_stats.funded_txo_sum - j.mempool_stats.spent_txo_sum) / 1e8; }
+  const ethRpc = 'https://ethereum-rpc.publicnode.com', bscRpc = 'https://bsc-rpc.publicnode.com';
+  if (w.chain === 'eth' || w.chain === 'bsc') return hexNum(await rpc(w.chain === 'eth' ? ethRpc : bscRpc, 'eth_getBalance', [a, 'latest'])) / 1e18;
+  if (w.chain === 'ethUSDT' || w.chain === 'bscUSDT') { const isE = w.chain === 'ethUSDT';
+    const data = '0x70a08231' + a.toLowerCase().replace(/^0x/, '').padStart(64, '0');
+    const to = isE ? '0xdAC17F958D2ee523a2206206994597C13D831ec7' : '0x55d398326f99059fF775485246999027B3197955';
+    return hexNum(await rpc(isE ? ethRpc : bscRpc, 'eth_call', [{to, data}, 'latest'])) / (isE ? 1e6 : 1e18); }
+  const j = await (await fetch(`https://api.trongrid.io/v1/accounts/${a}`)).json(); const acc = j.data?.[0]; if (!acc) return 0;
+  if (w.chain === 'tron') return (acc.balance || 0) / 1e6;
+  const t = (acc.trc20 || []).find(x => x.TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t); return +(t?.TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t || 0) / 1e6;
+}
+async function checkWallets() {
+  const res = {};
+  for (const w of wallets()) { try { res[w.id] = await walletBalance(w); } catch {} }
+  const l = wallets();
+  for (const w of l) { const b = res[w.id]; if (b == null) continue;
+    if (w.last != null && b > w.last + 1e-9) notify(`💰 تحويل وارد على ${w.label}`, `+${pf(b - w.last)} ${CHAINS[w.chain][1]} — الرصيد ${pf(b)}`);
+    w.last = b; w.checked = Date.now(); }
+  store.set('wallets', l); if (S.view === 'wallets') renderWallets();
+}
+function renderWallets() {
+  const l = wallets();
+  $('wList').innerHTML = l.length ? l.map(w => `<div class="row"><div class="grow"><b>${esc(w.label)}</b> <span class="hint">${CHAINS[w.chain][0]}</span>
+      <div class="hint n" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w.address)}</div>
+      <div class="n">${w.last != null ? pf(w.last) + ' ' + CHAINS[w.chain][1] : 'جاري التحميل…'}</div></div>
+      <button class="sm" data-wrm="${w.id}">حذف</button></div>`).join('') : '<div class="empty">مفيش محافظ</div>';
+}
+$('wAdd').addEventListener('click', () => {
+  const address = $('wAddr').value.trim(); if (address.length < 20) return toast('العنوان مش صحيح');
+  const chain = $('wChain').value;
+  store.set('wallets', [...wallets(), {id: Date.now(), label: $('wLabel').value.trim() || CHAINS[chain][1], chain, address, last: null}]);
+  $('wAddr').value = ''; $('wLabel').value = ''; renderWallets(); checkWallets();
+});
+$('wList').addEventListener('click', e => { const b = e.target.closest('[data-wrm]'); if (!b) return;
+  store.set('wallets', wallets().filter(w => String(w.id) !== b.dataset.wrm)); renderWallets(); });
+
+// ---------- DEX screener ----------
+let dexPairs = [];
+function renderDex() {
+  const chain = $('dexChain').value, liq = +$('dexLiq').value, vol = +$('dexVol').value, age = +$('dexAge').value, sort = segVal('dexSort');
+  const now = Date.now();
+  let l = dexPairs.filter(p => (chain === 'all' || p.chainId === chain) && (p.liquidity?.usd || 0) >= liq && (p.volume?.h24 || 0) >= vol
+    && (!age || (p.pairCreatedAt && (now - p.pairCreatedAt) / 864e5 <= age)));
+  const key = {vol: p => p.volume?.h24 || 0, chg: p => p.priceChange?.h24 || 0, liq: p => p.liquidity?.usd || 0, new: p => p.pairCreatedAt || 0}[sort];
+  l.sort((a, b) => key(b) - key(a));
+  $('dexList').innerHTML = l.slice(0, 100).map(p => { const c = p.priceChange?.h24 || 0, ad = p.pairCreatedAt ? (now - p.pairCreatedAt) / 864e5 : null;
+    const href = /^https:\/\//.test(p.url || '') ? p.url : '#';
+    return `<a class="row" href="${esc(href)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="grow">
+      <b>${esc(p.baseToken?.symbol)}</b><span class="mute">/${esc(p.quoteToken?.symbol)}</span> <span class="hint">${esc(p.chainId)} · ${esc(p.dexId)}</span>
+      <div class="hint n" style="margin:0">Liq $${cmp(p.liquidity?.usd || 0)} · Vol $${cmp(p.volume?.h24 || 0)}${p.fdv ? ' · FDV $' + cmp(p.fdv) : ''}${ad != null ? ' · ' + (ad < 1 ? Math.round(ad * 24) + 'h' : Math.round(ad) + 'd') : ''}</div></div>
+      <div class="end"><div class="n">$${pf(+p.priceUsd || 0)}</div><div class="n ${cls(c)}" style="font-size:13px">${pct(c)}</div></div></a>`; }).join('')
+    || '<div class="empty">مفيش نتائج بالفلاتر دي</div>';
+}
+async function dexSearch() {
+  const q = $('dexQ').value.trim(); if (!q) return loadTrending();
+  $('dexList').innerHTML = '<div class="empty">جاري البحث…</div>';
+  try { dexPairs = (await (await fetch('https://api.dexscreener.com/latest/dex/search?q=' + encodeURIComponent(q))).json()).pairs || []; renderDex(); }
+  catch (e) { $('dexList').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+async function loadTrending() {
+  $('dexList').innerHTML = '<div class="empty">جاري تحميل الترند…</div>';
+  try {
+    const boosts = await (await fetch('https://api.dexscreener.com/token-boosts/top/v1')).json();
+    const by = {}; for (const b of boosts) (by[b.chainId] ||= []).push(b.tokenAddress);
+    const out = [];
+    await Promise.all(Object.entries(by).map(async ([c, addrs]) => {
+      try { const ps = await (await fetch(`https://api.dexscreener.com/tokens/v1/${c}/${addrs.slice(0, 30).join(',')}`)).json();
+        const best = {}; for (const p of ps) { const k = p.baseToken.address; if (!best[k] || (best[k].liquidity?.usd || 0) < (p.liquidity?.usd || 0)) best[k] = p; }
+        out.push(...Object.values(best)); } catch {}
+    }));
+    dexPairs = out; renderDex();
+  } catch (e) { $('dexList').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+$('dexQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('dexQ').blur(); dexSearch(); } });
+['dexChain', 'dexLiq', 'dexVol', 'dexAge'].forEach(id => $(id).addEventListener('change', renderDex));
+segInit('dexSort', renderDex);
+
+// ---------- settings ----------
+function renderSettings() {
+  $('testnet').checked = S.testnet;
+  const v = store.get(vaultKey(), null);
+  $('keyState').textContent = hasKeys() ? '🔓 المفاتيح مفتوحة' : v ? '🔒 المفاتيح محفوظة ومقفولة' : 'مفيش مفاتيح محفوظة';
+}
+$('kSave').addEventListener('click', async () => {
+  const k = $('kApi').value.trim(), s = $('kSec').value.trim(), pin = $('kPin').value;
+  if (!k || !s) return ($('kMsg').className = 'err', $('kMsg').textContent = 'اكتب الـ API Key والـ Secret');
+  if (pin.length < 6) return ($('kMsg').className = 'err', $('kMsg').textContent = 'رمز القفل لازم يكون 6 أرقام أو أكتر');
+  await saveVault(k, s, pin); S.apiKey = k; S.secret = s;
+  $('kApi').value = $('kSec').value = $('kPin').value = '';
+  $('kMsg').className = 'ok'; $('kMsg').textContent = 'اتحفظت مشفرة ✅'; renderSettings(); refreshAccount();
+});
+$('kTest').addEventListener('click', async () => {
+  $('kMsg').className = ''; $('kMsg').textContent = 'جاري الاختبار…';
+  try { await syncTime(); const a = await api.signed('account.status', {omitZeroBalances: true});
+    $('kMsg').className = 'ok'; $('kMsg').textContent = `متصل ✅ صلاحية التداول: ${a.canTrade ? 'مفعلة' : 'مقفولة'} — عدد الأصول: ${a.balances.length}`; }
+  catch (e) { $('kMsg').className = 'err'; $('kMsg').textContent = 'فشل: ' + e.message; }
+});
+$('kLock').addEventListener('click', () => { S.apiKey = S.secret = ''; S.balances = []; S.openOrders = []; renderSettings(); render(); toast('اتقفلت 🔒'); });
+$('kDel').addEventListener('click', async () => {
+  if (!await ask('حذف المفاتيح؟', 'هتتمسح من المتصفح ده.', 'حذف', true)) return;
+  store.del(vaultKey()); S.apiKey = S.secret = ''; S.balances = []; S.openOrders = []; renderSettings(); render(); $('kMsg').textContent = 'اتمسحت';
+});
+$('testnet').addEventListener('change', () => {
+  S.testnet = $('testnet').checked; store.set('testnet', S.testnet);
+  $('netTag').hidden = !S.testnet;
+  S.apiKey = S.secret = ''; S.symbols = {}; S.tickers = {}; S.balances = []; S.openOrders = [];
+  api.reset(); renderSettings(); render(); boot();
+});
+$('notifBtn').addEventListener('click', async () => {
+  beep();
+  if (!('Notification' in window)) return toast('المتصفح ده مش بيدعم الإشعارات — هتظهرلك رسايل جوه الصفحة');
+  const r = await Notification.requestPermission(); toast(r === 'granted' ? 'الإشعارات اتفعلت ✅' : 'الإشعارات مش مسموحة');
+});
+
+// ---------- boot + loops ----------
+async function boot() {
+  await syncTime();
+  await loadMarket();
+  unlockPrompt();
+  refreshAccount();
+}
+$('netTag').hidden = !S.testnet;
+fillKinds();
+api.connect();
+boot();
+let tickN = 0;
+setInterval(async () => {
+  if (document.hidden) return;
+  tickN++;
+  await loadMarket();
+  await refreshAccount();
+  if (tickN % 4 === 0) checkWallets();
+}, 15000);
+setTimeout(checkWallets, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadMarket(); refreshAccount(); } });
+}
+</script>
+</body>
+</html>
