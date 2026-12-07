@@ -1,8 +1,7 @@
 name: update-candles
 on:
   schedule:
-    - cron:     - cron: "3,8,13,28,33,43,48 * * * *"
-
+    - cron: "3,8,13,28,33,43,48 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: write
