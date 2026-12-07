@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>شارتات العملات</title>
+<style>
+:root{--bg:#0e1116;--panel:#161b22;--line:#262d37;--tx:#e6e8eb;--mut:#8b95a3;--up:#2ebd85;--dn:#f6465d;--acc:#f0b90b;--e20:#4aa3ff;--e50:#c77dff}
+@media (prefers-color-scheme:light){:root{--bg:#f5f6f8;--panel:#fff;--line:#dfe3e8;--tx:#1b1f24;--mut:#68727f;--up:#0f9d6a;--dn:#d6334a;--acc:#b78100;--e20:#1769d1;--e50:#8e3fd1}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 -apple-system,"Segoe UI",Tahoma,sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+.wrap{max-width:1100px;margin:0 auto;padding:12px 0 24px}
+h1{font-size:17px;margin:4px 0 10px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+input[type=search]{flex:1;min-width:140px;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:15px;direction:ltr;text-align:left}
+button,select{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:14px;cursor:pointer}
+button.on{border-color:var(--acc);color:var(--acc)}
+.status{font-size:12px;color:var(--mut);margin:4px 0 8px}
+.status b{color:var(--tx)}
+.warn{color:var(--dn)!important}
+.layout{display:grid;grid-template-columns:230px 1fr;gap:12px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-height:560px;overflow:auto}
+@media(max-width:760px){.list{max-height:200px}}
+.row{display:flex;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;direction:ltr}
+.row:last-child{border:0}.row.sel{background:rgba(240,185,11,.12)}
+.row .c{font-variant-numeric:tabular-nums;font-size:12px}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.chartbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.head{display:flex;justify-content:space-between;align-items:baseline;direction:ltr;margin-bottom:6px;flex-wrap:wrap;gap:6px}
+.head .s{font-size:18px;font-weight:700}.head .p{font-variant-numeric:tabular-nums;font-size:16px}
+.ohlc{font-size:12px;color:var(--mut);direction:ltr;min-height:18px;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:520px;display:block;touch-action:pan-y}
+@media(max-width:760px){canvas{height:420px}}
+.note{font-size:12px;color:var(--mut);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>شارتات عقود Binance Futures (USDT-M)</h1>
+  <div class="bar">
+    <input id="q" type="search" placeholder="ابحث: BTC, ETH, SOL ..." autocomplete="off" autocapitalize="characters">
+    <span id="tfs"></span>
+    <select id="nb"><option>60</option><option selected>120</option><option>200</option></select>
+    <button id="rf">تحديث</button>
+  </div>
+  <div class="status" id="st">جارٍ التحميل...</div>
+  <div class="layout">
+    <div class="list" id="list"></div>
+    <div class="chartbox">
+      <div class="head"><span class="s" id="sym">-</span><span class="p" id="px">-</span></div>
+      <div class="ohlc" id="ohlc">&nbsp;</div>
+      <canvas id="cv"></canvas>
+    </div>
+  </div>
+  <div class="note">المصدر الأول: عقود Binance USD-M الدائمة مباشرة من متصفحك. إذا فشل (حجب جغرافي مثلاً) يتحول تلقائياً إلى ملف candles.json، وهو أسعار SPOT وشموع 1H فقط، وقد تختلف أسماء عملات الـ1000 (مثل 1000PEPE) وأسعارها. الشارت للعرض فقط وليس توصية.</div>
+</div>
+<script>
+"use strict";
+const FILE_URL="https://raw.githubusercontent.com/lucydivad1-gif/binance-web/data/candles.json";
+const HOSTS=["https://fapi.binance.com","https://fapi1.binance.com","https://fapi2.binance.com","https://fapi3.binance.com"];
+const TFS=["15m","1h","4h","1d"];
+const MS={ "15m":9e5,"1h":36e5,"4h":144e5,"1d":864e5 };
+const S={tf:"1h",sym:"BTCUSDT",list:[],filter:"",bars:[],src:"",fileData:null,hover:null};
+const $=id=>document.getElementById(id);
+try{const t=localStorage.getItem("tf");if(TFS.includes(t))S.tf=t;const y=localStorage.getItem("sym");if(y)S.sym=y}catch(e){}
+
+async function jget(url,ms=12000){
+  const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{signal:c.signal,cache:"no-store"});if(!r.ok)throw new Error(r.status);return await r.json()}
+  finally{clearTimeout(t)}
+}
+async function loadFile(){
+  if(S.fileData&&Date.now()-S.fileData.t<60000)return S.fileData.d;
+  const d=await jget(FILE_URL+"?t="+Date.now());S.fileData={d,t:Date.now()};return d;
+}
+const BAD=/_/,STABLE=/^(USDC|FDUSD|TUSD|BUSD|USDP|DAI|EUR|AEUR|USD1|XUSD|XAU|XAG|PAXG)USDT$/;
+async function loadList(){
+  let lst=null,src="";
+  for(const h of HOSTS){
+    try{
+      const t=await jget(h+"/fapi/v1/ticker/24hr");
+      lst=t.filter(x=>x.symbol.endsWith("USDT")&&!BAD.test(x.symbol)&&!STABLE.test(x.symbol)&&+x.quoteVolume>=2e6)
+        .map(x=>({s:x.symbol,p:+x.lastPrice,ch:+x.priceChangePercent,qv:+x.quoteVolume}))
+        .sort((a,b)=>b.qv-a.qv);
+      src="Binance Futures مباشر";break;
+    }catch(e){}
+  }
+  if(!lst){
+    const d=await loadFile();
+    lst=Object.entries(d.symbols).filter(([s,v])=>v.qv24h>=2e6).map(([s,v])=>{
+      const c=v.c,l=c[c.length-1],p=c[Math.max(0,c.length-25)];
+      return{s,p:l[4],ch:(l[4]/p[4]-1)*100,qv:v.qv24h}}).sort((a,b)=>b.qv-a.qv);
+    src="ملف candles.json (أسعار SPOT)";
+  }
+  S.list=lst;S.src=src;
+}
+async function loadBars(){
+  const sym=S.sym,tf=S.tf;let bars=null,src="";
+  for(const h of HOSTS){
+    try{
+      const k=await jget(`${h}/fapi/v1/klines?symbol=${sym}&interval=${tf}&limit=300`);
+      bars=k.map(x=>[x[0],+x[1],+x[2],+x[3],+x[4],+x[5]]);src="Binance Futures مباشر";break;
+    }catch(e){}
+  }
+  if(!bars){
+    const d=await loadFile();const v=d.symbols[sym];
+    if(!v){S.bars=[];S.src="";return setStatus("لا توجد بيانات لهذه العملة في الملف.",true)}
+    if(tf!=="1h"){S.bars=[];return setStatus("الملف يحتوي شموع 1H فقط، اختر 1h.",true)}
+    bars=v.c.map(x=>[x[0],+x[1],+x[2],+x[3],+x[4],+x[5]]);src="ملف candles.json ("+d.generated_utc+")";
+  }
+  // drop the still-forming bar from live data so indicators use closed bars only
+  S.bars=bars;S.barSrc=src;
+}
+function setStatus(t,warn){const e=$("st");e.className="status"+(warn?" warn":"");e.innerHTML=t}
+function fmt(p){if(p>=1000)return p.toFixed(1);if(p>=1)return p.toFixed(3);if(p>=.01)return p.toFixed(5);return p.toPrecision(3)}
+function ema(v,n){const k=2/(n+1);const o=[v[0]];for(let i=1;i<v.length;i++)o.push(v[i]*k+o[i-1]*(1-k));return o}
+function rsi(c,n=14){const r=new Array(c.length).fill(null);let g=0,l=0;
+  for(let i=1;i<c.length;i++){const d=c[i]-c[i-1],a=Math.max(d,0),b=Math.max(-d,0);
+    if(i<=n){g+=a;l+=b;if(i==n){g/=n;l/=n;r[i]=l?100-100/(1+g/l):100}}
+    else{g=(g*(n-1)+a)/n;l=(l*(n-1)+b)/n;r[i]=l?100-100/(1+g/l):100}}return r}
+
+function renderList(){
+  const q=S.filter.trim().toUpperCase();
+  const items=S.list.filter(x=>!q||x.s.includes(q)).slice(0,300);
+  $("list").innerHTML=items.map(x=>`<div class="row${x.s===S.sym?" sel":""}" data-s="${x.s}"><span>${x.s.replace("USDT","")}</span><span class="c ${x.ch>=0?"up":"dn"}">${x.ch>=0?"+":""}${x.ch.toFixed(1)}%</span></div>`).join("")||'<div class="row">لا نتائج</div>';
+}
+function renderTfs(){
+  $("tfs").innerHTML=TFS.map(t=>`<button data-t="${t}" class="${t===S.tf?"on":""}">${t}</button>`).join(" ");
+}
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+
+function draw(){
+  const cv=$("cv"),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);
+  g.clearRect(0,0,W,H);
+  const all=S.bars;if(!all.length){g.fillStyle=cssv("--mut");g.font="14px sans-serif";g.fillText("لا توجد بيانات",20,30);return}
+  const nb=Math.min(+$("nb").value,all.length),off=all.length-nb;
+  const cl=all.map(b=>b[4]),e20=ema(cl,20),e50=ema(cl,50),R=rsi(cl);
+  const v=all.slice(off);const padR=58,padL=6,top=6;
+  const hP=H*.60,hV=H*.12,gap=8,hR=H-hP-hV-gap*2-18;
+  const x0=padL,x1=W-padR,bw=(x1-x0)/nb;
+  let hi=Math.max(...v.map(b=>b[2])),lo=Math.min(...v.map(b=>b[3]));const m=(hi-lo)*.06||hi*.01;hi+=m;lo-=m;
+  const py=p=>top+(hi-p)/(hi-lo)*(hP-top);
+  const up=cssv("--up"),dn=cssv("--dn"),mut=cssv("--mut"),line=cssv("--line");
+  g.font="11px sans-serif";g.textBaseline="middle";g.lineWidth=1;
+  for(let i=0;i<=4;i++){const p=lo+(hi-lo)*i/4,y=py(p);g.strokeStyle=line;g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();g.fillStyle=mut;g.textAlign="left";g.fillText(fmt(p),x1+4,y)}
+  v.forEach((b,i)=>{const x=x0+i*bw+bw/2,col=b[4]>=b[1]?up:dn;
+    g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(x,py(b[2]));g.lineTo(x,py(b[3]));g.stroke();
+    const y1=py(Math.max(b[1],b[4])),y2=py(Math.min(b[1],b[4]));g.fillRect(x-Math.max(bw*.35,.6),y1,Math.max(bw*.7,1.2),Math.max(y2-y1,1))});
+  const ln=(arr,col)=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();arr.slice(off).forEach((p,i)=>{const x=x0+i*bw+bw/2;i?g.lineTo(x,py(p)):g.moveTo(x,py(p))});g.stroke();g.lineWidth=1};
+  ln(e20,cssv("--e20"));ln(e50,cssv("--e50"));
+  // last price line
+  const lp=cl[cl.length-1],ly=py(lp);g.setLineDash([4,3]);g.strokeStyle=lp>=all[all.length-1][1]?up:dn;g.beginPath();g.moveTo(x0,ly);g.lineTo(x1,ly);g.stroke();g.setLineDash([]);
+  g.fillStyle=g.strokeStyle;g.fillRect(x1,ly-8,padR,16);g.fillStyle="#fff";g.fillText(fmt(lp),x1+3,ly);
+  g.fillStyle=mut;g.textAlign="left";g.fillText("EMA20",x0+4,top+8);g.fillStyle=cssv("--e20");g.fillRect(x0+44,top+4,10,3);
+  g.fillStyle=mut;g.fillText("EMA50",x0+62,top+8);g.fillStyle=cssv("--e50");g.fillRect(x0+102,top+4,10,3);
+  // volume
+  const vy0=hP+gap,vmax=Math.max(...v.map(b=>b[5]));
+  v.forEach((b,i)=>{const x=x0+i*bw+bw/2,h=b[5]/vmax*hV;g.fillStyle=(b[4]>=b[1]?up:dn)+"88";g.fillRect(x-Math.max(bw*.35,.6),vy0+hV-h,Math.max(bw*.7,1.2),h)});
+  // rsi
+  const ry0=vy0+hV+gap,ry=r=>ry0+(100-r)/100*hR;
+  g.strokeStyle=line;[30,50,70].forEach(l=>{g.beginPath();g.moveTo(x0,ry(l));g.lineTo(x1,ry(l));g.stroke();g.fillStyle=mut;g.fillText(l,x1+4,ry(l))});
+  g.strokeStyle=cssv("--acc");g.lineWidth=1.4;g.beginPath();let st=false;
+  R.slice(off).forEach((r,i)=>{if(r==null)return;const x=x0+i*bw+bw/2;st?g.lineTo(x,ry(r)):g.moveTo(x,ry(r));st=true});g.stroke();g.lineWidth=1;
+  g.fillStyle=mut;g.fillText("RSI14  "+(R[R.length-1]!=null?R[R.length-1].toFixed(1):"-"),x0+4,ry0+8);
+  // time labels
+  g.textAlign="center";g.fillStyle=mut;const step=Math.max(1,Math.round(nb/6));
+  for(let i=0;i<nb;i+=step){const d=new Date(v[i][0]);const t=S.tf==="1d"?`${d.getMonth()+1}/${d.getDate()}`:`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:00`;g.fillText(t,x0+i*bw+bw/2,H-6)}
+  // hover
+  if(S.hover!=null){const i=Math.max(0,Math.min(nb-1,Math.floor((S.hover-x0)/bw))),x=x0+i*bw+bw/2;g.strokeStyle=mut;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,top);g.lineTo(x,ry0+hR);g.stroke();g.setLineDash([]);showOhlc(v[i],R[off+i])}
+  else showOhlc(all[all.length-1],R[R.length-1]);
+}
+function showOhlc(b,r){const d=new Date(b[0]);$("ohlc").textContent=`${d.toLocaleString("en-GB",{hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}  O ${fmt(b[1])}  H ${fmt(b[2])}  L ${fmt(b[3])}  C ${fmt(b[4])}  V ${Math.round(b[5]).toLocaleString()}  RSI ${r!=null?r.toFixed(1):"-"}`}
+
+function head(){
+  $("sym").textContent=S.sym.replace("USDT","")+" / USDT";
+  const b=S.bars[S.bars.length-1];if(!b)return;
+  const prev=S.bars[S.bars.length-2],chg=prev?(b[4]/prev[4]-1)*100:0;
+  $("px").innerHTML=`${fmt(b[4])} <span class="${chg>=0?"up":"dn"}" style="font-size:12px">${chg>=0?"+":""}${chg.toFixed(2)}%</span>`;
+  const age=Date.now()-(b[0]+MS[S.tf]);const live=S.barSrc&&S.barSrc.startsWith("Binance");
+  const mins=Math.round((Date.now()-b[0])/6e4);
+  let msg=`المصدر: <b>${S.barSrc}</b> · آخر شمعة بدأت قبل <b>${mins}</b> دقيقة`;
+  if(!live)msg+=` · <span class="warn">أسعار SPOT وليست عقود الفيوتشر</span>`;
+  if(!live&&Date.now()-b[0]>2*MS[S.tf]+6e5)msg+=` · <span class="warn">الملف متأخر، لا تعتمد عليه للدخول</span>`;
+  setStatus(msg,false);
+}
+async function open(sym){
+  S.sym=sym;try{localStorage.setItem("sym",sym)}catch(e){}
+  renderList();$("sym").textContent=sym;setStatus("جارٍ تحميل الشموع...");
+  try{await loadBars()}catch(e){S.bars=[];setStatus("تعذر تحميل الشموع.",true)}
+  head();draw();
+}
+async function init(){
+  renderTfs();
+  try{await loadList()}catch(e){setStatus("تعذر تحميل قائمة العملات من Binance ومن الملف.",true);return}
+  if(!S.list.some(x=>x.s===S.sym))S.sym=S.list[0]?S.list[0].s:"BTCUSDT";
+  renderList();await open(S.sym);
+}
+$("list").addEventListener("click",e=>{const r=e.target.closest(".row");if(r&&r.dataset.s)open(r.dataset.s)});
+$("tfs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.tf=b.dataset.t;try{localStorage.setItem("tf",S.tf)}catch(x){}renderTfs();open(S.sym)});
+$("q").addEventListener("input",e=>{S.filter=e.target.value;renderList()});
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"){const q=S.filter.trim().toUpperCase();const m=S.list.find(x=>x.s===q||x.s===q+"USDT");if(m)open(m.s)}});
+$("nb").addEventListener("change",draw);
+$("rf").addEventListener("click",async()=>{S.fileData=null;await loadList();renderList();open(S.sym)});
+const cv=$("cv");
+cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect();S.hover=e.clientX-r.left;draw()});
+cv.addEventListener("pointerleave",()=>{S.hover=null;draw()});
+window.addEventListener("resize",draw);
+setInterval(()=>{if(document.visibilityState==="visible")loadBars().then(()=>{head();draw()}).catch(()=>{})},60000);
+init();
+</script>
+</body>
+</html>
